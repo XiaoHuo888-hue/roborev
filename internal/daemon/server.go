@@ -23,6 +23,7 @@ import (
 	gitrepo "go.kenn.io/kit/git/repo"
 
 	"go.kenn.io/roborev/internal/agent"
+	"go.kenn.io/roborev/internal/agenthook"
 	"go.kenn.io/roborev/internal/backfill"
 	"go.kenn.io/roborev/internal/config"
 	"go.kenn.io/roborev/internal/git"
@@ -68,6 +69,8 @@ type Server struct {
 	shutdownOnce            sync.Once
 	shutdownDrainMu         sync.Mutex
 	shutdownDraining        bool
+	agentHookState          *agenthook.StateStore
+	agentHookStateErr       error
 
 	// Cached machine ID to avoid INSERT on every status request
 	machineIDMu sync.Mutex
@@ -155,6 +158,9 @@ func newServerWithLogs(
 		startTime:     time.Now(),
 		shutdownCh:    make(chan struct{}),
 	}
+	s.agentHookState, s.agentHookStateErr = agenthook.LoadState(
+		daemonAgentHookSource{db: db},
+	)
 
 	mux := http.NewServeMux()
 	s.registerHumaAPI(mux)
